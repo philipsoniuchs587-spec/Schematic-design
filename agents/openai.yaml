@@ -1,0 +1,3 @@
+interface:
+  display_name: "Virtuoso 原理图与功能符号"
+  short_description: "紧凑重绘管级及顶层原理图，绘制功能符号，整理标注并核对逐端网络"

@@ -1,0 +1,40 @@
+;; Compare named scalar transistor schematics after extraction. No writes.
+procedure(vcsElectrical(cv)
+  let((rows terms)
+    unless(cv && cv~>instances error("Empty or missing schematic"))
+    foreach(port cv~>terminals
+      unless(port~>net error("Floating port %s" port~>name))
+      rows=cons(sprintf(nil "PORT %s %s %s" port~>name port~>direction port~>net~>name) rows))
+    foreach(i cv~>instances
+      unless(i~>libName=="basic" && member(i~>cellName '("ipin" "opin" "iopin"))
+        rows=cons(sprintf(nil "DEVICE %s %s %s %s" i~>name i~>libName i~>cellName i~>viewName) rows)
+        foreach(p i~>prop
+          rows=cons(sprintf(nil "PARAM %s %s %L %L" i~>name p~>name p~>valueType p~>value) rows))
+        terms=i~>instTerms
+        unless(length(terms)==length(i~>master~>terminals)
+          error("Incomplete terminal list for %s" i~>name))
+        foreach(it terms
+          unless(it~>net error("Floating pin on %s" i~>name))
+          rows=cons(sprintf(nil "NET %s %s %s" i~>name it~>term~>name it~>net~>name) rows))))
+    sort(rows 'alphalessp)
+  )
+)
+;; Keep the snapshot independent of a mutable cellView. Never save on failure.
+procedure(vcsSnapshot(cv)
+  let((check)
+    unless(cv && cv~>instances error("Expected a populated schematic"))
+    check=schCheck(cv)
+    unless(equal(check '(0 0)) error("schCheck failed: %L" check))
+    vcsElectrical(cv)))
+procedure(vcsCompareRows(ref result)
+    unless(ref && result error("Missing electrical records"))
+    unless(equal(ref result)
+      foreach(row ref unless(member(row result) printf("MISSING %s\n" row)))
+      foreach(row result unless(member(row ref) printf("EXTRA %s\n" row)))
+      error("Device, property, port or net mismatch"))
+    length(ref)
+)
+procedure(vcsCheckAgainst(cv ref)
+  vcsCompareRows(ref vcsSnapshot(cv)))
+procedure(vcsCompare(first second)
+  vcsCompareRows(vcsElectrical(first) vcsElectrical(second)))
